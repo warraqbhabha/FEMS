@@ -22,7 +22,7 @@ class GetEmployeePerformance {
    * @param {string} [requestingUserId]
    * @returns {Promise<EmployeePerformanceReport>}
    */
-  async execute(employeeId, startDate, endDate, role, requestingUserId) {
+  async execute(employeeId, startDate, endDate, role, requestingUserId, tz = '+00:00') {
     const isManagement = role === 'Manager' || role === 'Owner';
     const isSelfEmployee = role === 'Employee' && requestingUserId && requestingUserId === employeeId;
     if (!isManagement && !isSelfEmployee) {
@@ -33,7 +33,7 @@ class GetEmployeePerformance {
     }
 
     // Rely on the DB to compute the percentages heavily to save memory
-    const stats = await this.reportRepository.getEmployeeStats(employeeId, startDate, endDate);
+    const stats = await this.reportRepository.getEmployeeStats(employeeId, startDate, endDate, tz);
 
     return new EmployeePerformanceReport({
       employeeId,

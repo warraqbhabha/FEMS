@@ -2,6 +2,7 @@ const IReportRepository = require('../../../ports/IReportRepository');
 const TaskModel = require('./TaskSchema');
 const AttendanceModel = require('./AttendanceSchema');
 const UserModel = require('./UserSchema');
+const { localDayWindow } = require('../../../lib/tz');
 
 /**
  * Driven Adapter: ReportRepository
@@ -11,14 +12,12 @@ const UserModel = require('./UserSchema');
  */
 class ReportRepository extends IReportRepository {
   
-  async getTaskStats(location, startDate, endDate) {
+  async getTaskStats(location, startDate, endDate, tz = '+00:00') {
+    const { start, end } = localDayWindow(startDate, endDate, tz);
     const matchStage = {
-      createdAt: { // Assuming tasks are queried by their creation date for daily stats
-        $gte: new Date(startDate),
-        $lte: new Date(`${endDate}T23:59:59.999Z`)
-      }
+      createdAt: { $gte: start, $lte: end }
     };
-    
+
     if (location) {
       matchStage.location = location;
     }
@@ -87,14 +86,15 @@ class ReportRepository extends IReportRepository {
     }, {});
   }
 
-  async getEmployeeStats(employeeId, startDate, endDate) {
+  async getEmployeeStats(employeeId, startDate, endDate, tz = '+00:00') {
+    const { start: taskStart, end: taskEnd } = localDayWindow(startDate, endDate, tz);
     // 1. Attendance aggregation
     const attendancePipeline = [
-      { 
-        $match: { 
-          employeeId, 
-          date: { $gte: startDate, $lte: endDate } 
-        } 
+      {
+        $match: {
+          employeeId,
+          date: { $gte: startDate, $lte: endDate }
+        }
       },
       {
         $group: {
@@ -118,14 +118,11 @@ class ReportRepository extends IReportRepository {
 
     // 2. Task aggregation
     const taskPipeline = [
-      { 
-        $match: { 
+      {
+        $match: {
           assignedTo: employeeId,
-          createdAt: { 
-            $gte: new Date(startDate), 
-            $lte: new Date(`${endDate}T23:59:59.999Z`) 
-          }
-        } 
+          createdAt: { $gte: taskStart, $lte: taskEnd }
+        }
       },
       {
         $group: {
@@ -155,10 +152,11 @@ class ReportRepository extends IReportRepository {
     };
   }
 
-  async getHistoricalTrends(location, startDate, endDate) {
+  async getHistoricalTrends(location, startDate, endDate, tz = '+00:00') {
     const matchStageAtt = { date: { $gte: startDate, $lte: endDate } };
+    const { start: taskStart, end: taskEnd } = localDayWindow(startDate, endDate, tz);
     const matchStageTask = {
-      createdAt: { $gte: new Date(startDate), $lte: new Date(`${endDate}T23:59:59.999Z`) }
+      createdAt: { $gte: taskStart, $lte: taskEnd }
     };
 
     if (location) {
@@ -182,7 +180,7 @@ class ReportRepository extends IReportRepository {
       { $match: matchStageTask },
       {
         $group: {
-          _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+          _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: tz } },
           completed: { $sum: { $cond: [{ $eq: ['$status', 'Completed'] }, 1, 0] } },
           pending: { $sum: { $cond: [{ $ne: ['$status', 'Completed'] }, 1, 0] } }
         }
@@ -202,7 +200,7 @@ class ReportRepository extends IReportRepository {
     };
   }
 
-  async getLeaderboard({ location, startDate, endDate, limit = 10 } = {}) {
+  async getLeaderboard({ location, startDate, endDate, limit = 10, tz = '+00:00' } = {}) {
     const userMatch = { role: 'Employee' };
     if (location) {
       userMatch.assignedLocation = location;
@@ -250,14 +248,12 @@ class ReportRepository extends IReportRepository {
     ];
 
     // Task completion aggregation per employee within window
+    const { start: taskStart, end: taskEnd } = localDayWindow(startDate, endDate, tz);
     const taskPipeline = [
       {
         $match: {
           assignedTo: { $in: employeeIds },
-          createdAt: {
-            $gte: new Date(startDate),
-            $lte: new Date(`${endDate}T23:59:59.999Z`)
-          }
+          createdAt: { $gte: taskStart, $lte: taskEnd }
         }
       },
       {
@@ -314,12 +310,10 @@ class ReportRepository extends IReportRepository {
     return ranked.slice(0, limit);
   }
 
-  async getTaskBreakdown({ location, startDate, endDate } = {}) {
+  async getTaskBreakdown({ location, startDate, endDate, tz = '+00:00' } = {}) {
+    const { start, end } = localDayWindow(startDate, endDate, tz);
     const matchStage = {
-      createdAt: {
-        $gte: new Date(startDate),
-        $lte: new Date(`${endDate}T23:59:59.999Z`)
-      }
+      createdAt: { $gte: start, $lte: end }
     };
     if (location) {
       matchStage.location = location;

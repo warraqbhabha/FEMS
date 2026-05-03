@@ -20,7 +20,7 @@ class GenerateManagerDashboard {
    * @param {string} role 
    * @returns {Promise<DailySiteSummary>}
    */
-  async execute(location, date, role) {
+  async execute(location, date, role, tz = '+00:00') {
     if (role !== 'Manager' && role !== 'Owner') {
       throw new Error('Unauthorized: Insufficient privileges.');
     }
@@ -28,9 +28,10 @@ class GenerateManagerDashboard {
       throw new Error('Location parameter is required for the manager dashboard.');
     }
 
-    const targetDate = date || new Date().toISOString().split('T')[0];
+    const { localTodayString } = require('../../lib/tz');
+    const targetDate = date || localTodayString(tz);
 
-    const taskStats = await this.reportRepository.getTaskStats(location, targetDate, targetDate);
+    const taskStats = await this.reportRepository.getTaskStats(location, targetDate, targetDate, tz);
     const attendanceStats = await this.reportRepository.getAttendanceStats(location, targetDate, targetDate);
 
     const tStats = taskStats[location] || { completed: 0, pending: 0 };

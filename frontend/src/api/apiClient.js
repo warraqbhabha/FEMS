@@ -8,13 +8,25 @@ const apiClient = axios.create({
   }
 });
 
-// Request interceptor to attach JWT token
+// Compute the caller's UTC offset as a string like "+05:00" / "-08:00".
+const tzOffsetString = () => {
+  const off = -new Date().getTimezoneOffset(); // minutes east of UTC
+  const sign = off >= 0 ? '+' : '-';
+  const abs = Math.abs(off);
+  const hh = String(Math.floor(abs / 60)).padStart(2, '0');
+  const mm = String(abs % 60).padStart(2, '0');
+  return `${sign}${hh}:${mm}`;
+};
+
+// Request interceptor to attach JWT token + caller timezone
 apiClient.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    // Backend uses this to bucket "today" in the user's local time instead of UTC.
+    config.headers['X-Timezone-Offset'] = tzOffsetString();
     return config;
   },
   (error) => {

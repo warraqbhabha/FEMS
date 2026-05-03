@@ -19,7 +19,7 @@ class GetLeaderboard {
    * @param {string} callerRole
    * @param {string} callerLocation
    */
-  async execute(location, days, limit, callerRole, callerLocation) {
+  async execute(location, days, limit, callerRole, callerLocation, tz = '+00:00') {
     if (callerRole !== 'Manager' && callerRole !== 'Owner') {
       throw new Error('Unauthorized: Only management can view the leaderboard.');
     }
@@ -39,18 +39,16 @@ class GetLeaderboard {
       }
     }
 
-    const today = new Date();
-    const startDateObj = new Date();
-    startDateObj.setDate(today.getDate() - (days || 30));
-
-    const startDate = startDateObj.toISOString().split('T')[0];
-    const endDate = today.toISOString().split('T')[0];
+    const { localTodayString, localDateMinusDays } = require('../../lib/tz');
+    const endDate = localTodayString(tz);
+    const startDate = localDateMinusDays(days || 30, tz);
 
     return await this.reportRepository.getLeaderboard({
       location: targetLocation,
       startDate,
       endDate,
-      limit: limit || 10
+      limit: limit || 10,
+      tz
     });
   }
 }

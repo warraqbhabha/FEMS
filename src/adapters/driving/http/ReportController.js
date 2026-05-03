@@ -18,14 +18,16 @@ class ReportController {
   /**
    * GET /api/reports/dashboard/owner
    * Optional query: ?date=YYYY-MM-DD
+   * Reads X-Timezone-Offset header (e.g. "+05:00") to bucket "today" in caller's local time.
    */
   async getOwnerDashboard(req, res) {
     try {
       const date = req.query.date;
       const role = req.user.role;
+      const tz = req.headers['x-timezone-offset'] || '+00:00';
 
       const useCase = new GenerateOwnerDashboard(this.reportRepository);
-      const summaries = await useCase.execute(date, role);
+      const summaries = await useCase.execute(date, role, tz);
 
       res.status(200).json({ summaries });
     } catch (error) {
@@ -42,9 +44,10 @@ class ReportController {
       const location = req.query.location;
       const date = req.query.date;
       const role = req.user.role;
+      const tz = req.headers['x-timezone-offset'] || '+00:00';
 
       const useCase = new GenerateManagerDashboard(this.reportRepository);
-      const summary = await useCase.execute(location, date, role);
+      const summary = await useCase.execute(location, date, role, tz);
 
       res.status(200).json({ summary });
     } catch (error) {
@@ -62,9 +65,10 @@ class ReportController {
       const { startDate, endDate } = req.query;
       const role = req.user.role;
       const requestingUserId = req.user.id;
+      const tz = req.headers['x-timezone-offset'] || '+00:00';
 
       const useCase = new GetEmployeePerformance(this.reportRepository);
-      const performance = await useCase.execute(employeeId, startDate, endDate, role, requestingUserId);
+      const performance = await useCase.execute(employeeId, startDate, endDate, role, requestingUserId, tz);
 
       res.status(200).json({ performance });
     } catch (error) {
@@ -80,10 +84,11 @@ class ReportController {
     try {
       const days = parseInt(req.query.days) || 7;
       const role = req.user.role;
+      const tz = req.headers['x-timezone-offset'] || '+00:00';
       const GetTrends = require('../../../application/use-cases/GetTrends');
       const useCase = new GetTrends(this.reportRepository);
-      
-      const trends = await useCase.execute(null, role, days);
+
+      const trends = await useCase.execute(null, role, days, tz);
       res.status(200).json({ trends });
     } catch (error) {
       res.status(403).json({ error: error.message });
@@ -99,11 +104,12 @@ class ReportController {
       const location = req.query.location;
       const days = parseInt(req.query.days) || 7;
       const role = req.user.role;
+      const tz = req.headers['x-timezone-offset'] || '+00:00';
 
       const GetTrends = require('../../../application/use-cases/GetTrends');
       const useCase = new GetTrends(this.reportRepository);
 
-      const trends = await useCase.execute(location, role, days);
+      const trends = await useCase.execute(location, role, days, tz);
       res.status(200).json({ trends });
     } catch (error) {
       res.status(403).json({ error: error.message });
@@ -121,9 +127,10 @@ class ReportController {
       const limit = parseInt(req.query.limit) || 10;
       const role = req.user.role;
       const callerLocation = req.user.assignedLocation;
+      const tz = req.headers['x-timezone-offset'] || '+00:00';
 
       const useCase = new GetLeaderboard(this.reportRepository);
-      const leaderboard = await useCase.execute(location, days, limit, role, callerLocation);
+      const leaderboard = await useCase.execute(location, days, limit, role, callerLocation, tz);
 
       res.status(200).json({ leaderboard });
     } catch (error) {
@@ -141,9 +148,10 @@ class ReportController {
       const days = parseInt(req.query.days) || 30;
       const role = req.user.role;
       const callerLocation = req.user.assignedLocation;
+      const tz = req.headers['x-timezone-offset'] || '+00:00';
 
       const useCase = new GetTaskBreakdown(this.reportRepository);
-      const breakdown = await useCase.execute(location, days, role, callerLocation);
+      const breakdown = await useCase.execute(location, days, role, callerLocation, tz);
 
       res.status(200).json({ breakdown });
     } catch (error) {

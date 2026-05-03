@@ -19,15 +19,16 @@ class GenerateOwnerDashboard {
    * @param {string} role 
    * @returns {Promise<DailySiteSummary[]>}
    */
-  async execute(date, role) {
+  async execute(date, role, tz = '+00:00') {
     if (role !== 'Owner') {
       throw new Error('Unauthorized: Only Owners can view the global dashboard.');
     }
 
-    const targetDate = date || new Date().toISOString().split('T')[0];
+    const { localTodayString } = require('../../lib/tz');
+    const targetDate = date || localTodayString(tz);
 
     // Fetch aggregate stats without a specific location filter
-    const taskStats = await this.reportRepository.getTaskStats(null, targetDate, targetDate);
+    const taskStats = await this.reportRepository.getTaskStats(null, targetDate, targetDate, tz);
     const attendanceStats = await this.reportRepository.getAttendanceStats(null, targetDate, targetDate);
 
     // Merge the stats into DailySiteSummary value objects per location

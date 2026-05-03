@@ -18,7 +18,7 @@ class GetTaskBreakdown {
    * @param {string} callerRole
    * @param {string} callerLocation
    */
-  async execute(location, days, callerRole, callerLocation) {
+  async execute(location, days, callerRole, callerLocation, tz = '+00:00') {
     if (callerRole !== 'Manager' && callerRole !== 'Owner') {
       throw new Error('Unauthorized: Only management can view task breakdowns.');
     }
@@ -37,17 +37,15 @@ class GetTaskBreakdown {
       }
     }
 
-    const today = new Date();
-    const startDateObj = new Date();
-    startDateObj.setDate(today.getDate() - (days || 30));
-
-    const startDate = startDateObj.toISOString().split('T')[0];
-    const endDate = today.toISOString().split('T')[0];
+    const { localTodayString, localDateMinusDays } = require('../../lib/tz');
+    const endDate = localTodayString(tz);
+    const startDate = localDateMinusDays(days || 30, tz);
 
     return await this.reportRepository.getTaskBreakdown({
       location: targetLocation,
       startDate,
-      endDate
+      endDate,
+      tz
     });
   }
 }
